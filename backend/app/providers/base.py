@@ -1,9 +1,7 @@
 """Abstract read-only BankingDataProvider interface.
 
-ARCHITECTURAL INVARIANT:
-This interface defines exclusively read operations. No method for fund transfers,
-payment initiation, beneficiary creation, standing instruction changes, or account
-mutation may ever be added to this protocol.
+Providers only expose read methods. Do not add fund transfer, payment initiation,
+beneficiary management, or account mutation methods to this interface.
 """
 
 from __future__ import annotations

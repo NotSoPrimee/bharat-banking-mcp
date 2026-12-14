@@ -133,11 +133,10 @@ export default function AiIntegrationPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-950">
-            AI &amp; Model Context Protocol Integration
+            MCP Client Setup
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Connect Claude Desktop, Claude Code, or MCP-compatible clients via
-            short-lived, read-only scoped tokens.
+            Generate short-lived tokens and config snippets for Claude Desktop and Claude Code.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -156,43 +155,43 @@ export default function AiIntegrationPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="pb-1">
-            <CardDescription>Protocol &amp; Engine</CardDescription>
+            <CardDescription>Runtime</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="text-base font-semibold text-slate-950">
               {status?.protocol_version || "FastMCP 4.x"}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
-              Supports stdio (Claude Desktop) &amp; HTTP/SSE
+              stdio and HTTP/SSE transports
             </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-1">
-            <CardDescription>Allowlisted Read-Only Surface</CardDescription>
+            <CardDescription>Exposed Tools</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="text-base font-semibold text-slate-950">
-              {status?.allowlisted_tools_count ?? 15} Permitted Tools ·{" "}
-              {status?.write_tools_count ?? 0} Payment Tools
+              {status?.allowlisted_tools_count ?? 15} Read Tools ·{" "}
+              {status?.write_tools_count ?? 0} Write Tools
             </div>
             <div className="text-[11px] text-emerald-700 mt-1">
-              Verified at server startup &amp; ORM session flush
+              Checked at server startup and ORM session flush
             </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-1">
-            <CardDescription>Untrusted Counterparty Defense</CardDescription>
+            <CardDescription>Output Filtering</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="text-base font-semibold text-slate-950">
-              Active Sanitizer + PII Redactor
+              Narration Sanitizer + PII Masker
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
-              Neutralizes prompt-injection directives in UPI narrations
+              Strips prompt-injection patterns and masks VPAs/PANs
             </div>
           </CardContent>
         </Card>
@@ -203,12 +202,10 @@ export default function AiIntegrationPage() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <KeyRound className="h-4 w-4 text-slate-800" />
-            <CardTitle>Mint Short-Lived MCP Client Access Token</CardTitle>
+            <CardTitle>Generate MCP Access Token</CardTitle>
           </div>
           <CardDescription>
-            Generates a cryptographically signed JWT bound to your user ID and
-            read-only scopes. AI models can never override user identity via
-            tool arguments.
+            Creates a signed JWT scoped to your user ID and read-only permissions.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

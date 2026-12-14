@@ -1,4 +1,4 @@
-"""Phase 4 tests: Cross-tenant isolation, RBAC/scope enforcement, rate limits, and REST API."""
+"""Tests for cross-user account isolation, token scope checks, rate limits, and FastAPI routes."""
 
 from __future__ import annotations
 

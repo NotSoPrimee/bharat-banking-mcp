@@ -165,7 +165,7 @@ export default function PrivacyAndSecurityPage() {
   if (loading && !consents) {
     return (
       <div className="py-16 text-center text-xs text-slate-500">
-        Verifying consent signatures and audit hash chain...
+        Loading consents and audit logs...
       </div>
     );
   }
@@ -177,11 +177,10 @@ export default function PrivacyAndSecurityPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-950">
-            Privacy, Consent Governance &amp; Audit Trail
+            Consent &amp; Access Logs
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            RBI Account Aggregator-inspired consent artefacts with cryptographic
-            HMAC signatures and append-only SHA-256 audit logs.
+            Manage per-account read permissions, expiry windows, and inspect the SHA-256 audit log.
           </p>
         </div>
         {audit?.chain_integrity.valid ? (
@@ -459,12 +458,9 @@ export default function PrivacyAndSecurityPage() {
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle>
-              Immutable Access Audit Log (SHA-256 Hash Chain)
-            </CardTitle>
+            <CardTitle>Access Audit Log</CardTitle>
             <CardDescription>
-              Every allowed and denied MCP tool invocation is cryptographically
-              linked to its predecessor
+              Append-only log of allowed and denied MCP tool invocations
             </CardDescription>
           </div>
           <Select

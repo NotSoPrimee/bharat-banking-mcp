@@ -7,7 +7,7 @@ from collections.abc import Iterable
 
 from app.core.exceptions import ReadOnlyViolationError
 
-# Exact 15 permitted MCP tools — no other tool may be exposed by the server.
+# Exact 15 permitted MCP tools; no other tool may be exposed by the server.
 ALLOWED_MCP_TOOLS: frozenset[str] = frozenset(
     {
         # Account tools

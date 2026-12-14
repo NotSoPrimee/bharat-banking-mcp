@@ -75,7 +75,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col lg:flex-row">
-      {/* Institutional Left Sidebar */}
+      {/* Left Sidebar */}
       <aside className="w-full lg:w-64 lg:fixed lg:inset-y-0 border-b lg:border-b-0 lg:border-r border-slate-200 bg-white flex flex-col justify-between z-20">
         <div>
           <div className="px-5 py-5 border-b border-slate-200">
@@ -89,7 +89,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     Bharat Banking MCP
                   </div>
                   <div className="text-[11px] text-slate-500">
-                    Read-Only AI Infrastructure
+                    Consent &amp; MCP Console
                   </div>
                 </div>
               </div>
@@ -133,10 +133,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div>
             <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 mb-1.5">
               <UserCheck className="h-3 w-3" />
-              <span>Authenticated Tenant</span>
+              <span>Demo Profile</span>
             </div>
             <select
-              aria-label="Switch isolated synthetic tenant"
+              aria-label="Switch demo profile"
               disabled={switching}
               value={
                 session?.user_id === "usr_priya_02" ? "priya" : "aarav"
@@ -146,8 +146,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }
               className="w-full h-8 rounded border border-slate-300 bg-white px-2 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
             >
-              <option value="aarav">Aarav Sharma (3 Bank Accounts)</option>
-              <option value="priya">Priya Nair (Isolated Tenant)</option>
+              <option value="aarav">Aarav Sharma (3 accounts)</option>
+              <option value="priya">Priya Nair (Axis Bank)</option>
             </select>
           </div>
 
@@ -179,10 +179,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1 lg:pl-64 flex flex-col min-h-screen">
         <header className="border-b border-slate-200 bg-white px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-slate-600">
-            <span className="font-semibold text-slate-900">
-              Core Principle:
-            </span>{" "}
-            AI can understand your money, but cannot move your money.
+            <span className="font-medium text-slate-900">Read-only mode</span>
+            <span className="mx-2 text-slate-300">·</span>
+            <span>Payments and account writes disabled</span>
           </div>
           <div className="flex items-center gap-3 text-xs">
             <span className="text-slate-500 hidden sm:inline">

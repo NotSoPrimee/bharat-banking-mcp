@@ -1,4 +1,4 @@
-"""Phase 2 verification tests: synthetic Indian banking environment & deterministic analytics."""
+"""Tests for synthetic ledger generation, statement reconciliation, and financial analytics."""
 
 from __future__ import annotations
 

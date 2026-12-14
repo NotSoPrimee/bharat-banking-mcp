@@ -49,7 +49,7 @@ class FieldEncryptor:
 
 
 def mask_account_number(raw_account_number: str) -> str:
-    """Return institutional masked account format: XXXX-XXXX-1234."""
+    """Return masked account format: XXXX-XXXX-1234."""
     digits = "".join(ch for ch in raw_account_number if ch.isalnum())
     suffix = digits[-4:] if len(digits) >= 4 else digits
     return f"XXXX-XXXX-{suffix}"

@@ -1,4 +1,4 @@
-"""Phase 4 & Section 9 tests: Mathematical & architectural proof of read-only enforcement."""
+"""Tests verifying read-only session guards, tool allowlist bounds, and audit log immutability."""
 
 from __future__ import annotations
 

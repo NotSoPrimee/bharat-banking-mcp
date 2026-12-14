@@ -1,4 +1,4 @@
-"""Phase 4 tests: Consent expiry, revocation, partial-account scoping, and HMAC integrity."""
+"""Tests for consent expiry, revocation, partial-account scoping, and HMAC verification."""
 
 from __future__ import annotations
 

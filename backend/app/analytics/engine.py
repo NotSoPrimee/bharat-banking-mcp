@@ -1,7 +1,7 @@
-"""Deterministic Indian financial analytics engine.
+"""Indian personal finance analytics engine.
 
-All monetary calculations use `Decimal` internally before rounding to 2 decimal places
-for JSON serialization—never delegating arithmetic to an LLM.
+Monetary calculations use `Decimal` internally before rounding to 2 decimal places
+for JSON serialization.
 """
 
 from __future__ import annotations

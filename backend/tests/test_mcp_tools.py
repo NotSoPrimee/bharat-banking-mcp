@@ -1,4 +1,4 @@
-"""Phase 3 tests: FastMCP protocol execution across all 15 allowlisted read-only tools."""
+"""Tests for FastMCP tool registration, read-only annotations, and tool execution."""
 
 from __future__ import annotations
 
@@ -124,7 +124,7 @@ async def test_all_15_mcp_tools_execute_via_fastmcp_protocol(
 
         # 15. revoke_data_access
         res_rev = await server.call_tool(
-            "revoke_data_access", {"reason": "Completed Phase 3 MCP audit check"}
+            "revoke_data_access", {"reason": "Revoked during automated MCP test"}
         )
         assert res_rev.structured_content["revoked"] is True
         assert res_rev.structured_content["status"] == "REVOKED"

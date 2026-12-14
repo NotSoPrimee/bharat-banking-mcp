@@ -145,7 +145,7 @@ export default function AnalyticsPage() {
   if (loading && !data) {
     return (
       <div className="py-16 text-center text-xs text-slate-500">
-        Running deterministic Decimal financial analytics...
+        Loading analytics...
       </div>
     );
   }
@@ -177,10 +177,10 @@ export default function AnalyticsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-950">
-            Financial Analytics &amp; Anomaly Detection
+            Spending &amp; Cash Flow
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Deterministic server-side calculations powering MCP analytics tools.
+            Monthly spend, recurring charges, cash flow, and outlier detection across consented accounts.
           </p>
         </div>
         <div className="flex items-center gap-2">

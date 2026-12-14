@@ -430,7 +430,7 @@ class RemoteSahamatiSandboxGateway(AccountAggregatorGateway):
     """External HTTPX gateway for licensed/registered Sahamati AA sandbox participants.
 
     Enforces strict hostname allowlisting (SSRF prevention), TLS verification, and
-    explicit credential validation—never assuming public docs grant live network access.
+    explicit credential validation, without assuming public docs grant live network access.
     """
 
     def __init__(self) -> None:

@@ -65,7 +65,7 @@ export default function OverviewPage() {
   if (loading) {
     return (
       <div className="py-16 text-center text-xs text-slate-500">
-        Verifying signed consent artefact and loading financial overview...
+        Loading overview...
       </div>
     );
   }
@@ -91,9 +91,7 @@ export default function OverviewPage() {
           </div>
           <CardDescription>
             Status: <span className="font-mono">{data?.consent.status || "NONE"}</span>.
-            Bharat Banking MCP enforces zero-trust consent checks on every read.
-            Neither Claude nor this dashboard can read balances or transactions
-            without an active signed Consent Artefact.
+            Balances and transactions require an active consent artefact.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -200,10 +198,9 @@ export default function OverviewPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>6-Month Cash-Flow Trajectory</CardTitle>
+            <CardTitle>6-Month Cash Flow</CardTitle>
             <CardDescription>
-              External income vs. household consumption spending and NACH SIP
-              investments
+              External income, consumption spend, and NACH SIP investments
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -261,10 +258,9 @@ export default function OverviewPage() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>Recent Transaction Activity</CardTitle>
+            <CardTitle>Recent Transactions</CardTitle>
             <CardDescription>
-              All counterparty narrations pass through prompt-injection
-              neutralization and PII redaction
+              Counterparty narrations are sanitized and PII-masked before MCP export
             </CardDescription>
           </div>
           <Link

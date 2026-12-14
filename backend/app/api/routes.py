@@ -605,7 +605,7 @@ def get_mcp_integration_status(
         "server_name": "bharat-banking-mcp",
         "protocol_version": "MCP 2025-06-18 / FastMCP 4.x",
         "status": "READY" if consent.has_active_consent else "CONSENT_REQUIRED",
-        "read_only_guarantee": "ARCHITECTURALLY_ENFORCED",
+        "read_only_mode": "enforced",
         "write_tools_count": 0,
         "allowlisted_tools_count": len(ALLOWED_MCP_TOOLS),
         "consent_active": consent.has_active_consent,

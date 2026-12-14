@@ -88,11 +88,10 @@ export default function TransactionsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-slate-950">
-          Transaction Ledger
+          Transactions
         </h1>
         <p className="text-xs text-slate-500 mt-0.5">
-          Parameterized read-only search across UPI, NEFT, IMPS, NACH, and POS
-          records with automatic PII redaction and prompt-injection filtering.
+          Filter across UPI, NEFT, IMPS, NACH, and POS records within your consented date range.
         </p>
       </div>
 
@@ -105,7 +104,7 @@ export default function TransactionsPage() {
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search merchant, narration, UTR, or spam test..."
+                placeholder="Search merchant, narration, or UTR reference..."
                 className="pl-8"
               />
             </div>
@@ -262,7 +261,7 @@ export default function TransactionsPage() {
             </div>
             <div className="mt-3 rounded border border-slate-200 bg-white p-2.5">
               <div className="text-[10px] uppercase tracking-wider text-slate-400">
-                Sanitized Narration (Sent to LLM as Untrusted Data)
+                Narration (sanitized)
               </div>
               <div className="font-mono text-xs text-slate-800 mt-0.5 break-all">
                 {selectedTxn.narration}

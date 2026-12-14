@@ -1,4 +1,4 @@
-"""Phase 7 tests: ReBIT v2.0.0 Account Aggregator sandbox, ECDH+AES-GCM, detached JWS, and SSRF guard."""
+"""Tests for ReBIT v2.0.0 AA sandbox encryption (ECDH + AES-GCM), detached JWS, and SSRF checks."""
 
 from __future__ import annotations
 

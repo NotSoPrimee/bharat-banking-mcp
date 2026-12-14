@@ -1,33 +1,21 @@
-# Contributing to Bharat Banking MCP
+# Contributing
 
-Thank you for contributing to **Bharat Banking MCP**—open-source, strictly read-only financial infrastructure connecting India's banking data ecosystem to AI assistants.
+Contributions, bug reports, and security reviews are welcome.
 
-Because this project operates at the boundary between personal financial data and Large Language Models (LLMs), **security and correctness always take precedence over feature velocity**.
+## Design rules
 
----
+Pull requests touching `backend/app/` must keep these constraints intact:
 
-## 1. Non-Negotiable Architectural Invariants
+1. **Read-only banking surface:** Do not add tools, endpoints, or provider methods that initiate payments, UPI collect/push requests, fund transfers, beneficiary edits, or account/transaction mutations. `ALLOWED_MCP_TOOLS` in `backend/app/mcp/allowlist.py` is locked by `tests/test_readonly_enforcement.py`.
+2. **No scraping or credential collection:** Do not add scrapers for retail net-banking portals, and never prompt for or store banking passwords, MPINs, card details, SMS OTPs, or UPI PINs.
+3. **Token-derived user identity:** MCP tool functions must never accept `user_id` as an input parameter. Resolve the caller from `SecurityContext` (`verify_access_token`).
+4. **Consent & read-only session wrapper:** All financial queries must go through `ConsentService.enforce(...)` inside `readonly_mcp_session()`.
+5. **Sanitize counterparty text:** Pass merchant names, VPAs, and narrations through `sanitize_untrusted_text(...)` and `redact_sensitive_pii(...)` before returning data to an MCP client.
+6. **Audit logging:** Log both allowed and denied tool calls via `AuditService.record(...)`.
 
-Every pull request must preserve the following invariants:
+## Development setup
 
-1. **Zero Write-Capability Rule:**
-   - Never add tools, endpoints, or provider methods capable of initiating UPI push/collect requests, NEFT/IMPS/RTGS transfers, beneficiary changes, mandate creation, or balance/transaction mutations.
-   - `ALLOWED_MCP_TOOLS` in `backend/app/mcp/allowlist.py` is frozen and guarded by automated tests (`tests/test_readonly_enforcement.py`).
-2. **No Screen-Scraping or Credential Harvesting:**
-   - Adapters must never scrape internet banking websites or accept banking passwords, MPINs, debit card details, SMS OTPs, or UPI PINs.
-3. **Zero-Trust Identity & Mandatory Consent:**
-   - Never accept `user_id` as an MCP tool argument. Always derive identity from `SecurityContext` (`verify_access_token`).
-   - Every financial read must pass `ConsentService.enforce(...)` and run inside `readonly_mcp_session()`.
-4. **Untrusted Counterparty Input:**
-   - All merchant names, UPI VPAs, and transaction narrations must pass through `sanitize_untrusted_text(...)` and `redact_sensitive_pii(...)` before serialization.
-5. **Immutable Audit Trail:**
-   - Every allowed and denied tool execution must append a hash-chained entry via `AuditService.record(...)`.
-
----
-
-## 2. Local Development Setup
-
-### Backend (`Python 3.12+`)
+### Backend (Python 3.12+)
 ```bash
 cd backend
 python -m venv .venv
@@ -35,17 +23,15 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 
-# Seed 1,200+ synthetic Indian banking records
 python ../scripts/seed_synthetic.py
 
-# Run quality gates
 ruff check .
 ruff format --check .
 mypy app
 pytest -v
 ```
 
-### Frontend (`Node.js 20+`)
+### Frontend (Node.js 20+)
 ```bash
 cd frontend
 npm install
@@ -54,23 +40,17 @@ npm run build
 npm run dev
 ```
 
----
+## Implementing a new provider adapter
 
-## 3. Adding a New Banking Provider Adapter
+1. Subclass `BankingDataProvider` in `backend/app/providers/base.py` and implement the six read methods (`list_accounts`, `get_account_details`, `get_account_balance`, `get_transactions`, `search_transactions`, `get_statements`).
+2. Intersect every query with `VerifiedConsent.allowed_account_ids` and `VerifiedConsent.clamp_date_window(...)`.
+3. Restrict any outbound HTTP requests to HTTPS endpoints on an explicit hostname allowlist.
+4. Add unit tests covering cross-user isolation, consent revocation, and read-only session enforcement.
 
-1. Subclass `BankingDataProvider` (`backend/app/providers/base.py`).
-2. Implement only the 6 read-only methods (`list_accounts`, `get_account_details`, `get_account_balance`, `get_transactions`, `search_transactions`, `get_statements`).
-3. Ensure every query intersects results against `VerifiedConsent.allowed_account_ids` and `VerifiedConsent.clamp_date_window(...)`.
-4. Add outbound hostnames (HTTPS only) to an explicit domain allowlist to prevent SSRF.
-5. Add unit and integration tests covering tenant isolation, read-only invariance, and error handling.
+## Pre-PR checks
 
----
-
-## 4. Pull Request Checklist
-
-- [ ] `ruff check .` and `ruff format --check .` pass with zero warnings.
-- [ ] `mypy app` passes with zero errors.
-- [ ] `pytest -v` passes 100% (including new tests for any added behavior).
-- [ ] `python scripts/verify_mcp_stdio.py` succeeds over live JSON-RPC `stdio`.
-- [ ] `npm run typecheck && npm run build` succeeds in `frontend/`.
-- [ ] Documentation in `docs/` updated to reflect any schema or tool changes.
+- `ruff check .` and `ruff format --check .` pass
+- `mypy app` passes
+- `pytest -v` passes
+- `python scripts/verify_mcp_stdio.py` succeeds
+- `npm run typecheck && npm run build` succeeds in `frontend/`

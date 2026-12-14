@@ -1,4 +1,4 @@
-"""Phase 4 tests: Prompt injection neutralization, PII redaction, and data minimisation."""
+"""Tests for counterparty narration prompt-injection filtering and Indian PII masking."""
 
 from __future__ import annotations
 

@@ -47,10 +47,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
         version="0.1.0",
-        description=(
-            "Open-source read-only, consent-governed Banking MCP infrastructure for India. "
-            "AI can understand your money, but cannot move your money."
-        ),
+        description="Read-only, consent-scoped banking MCP server and REST API.",
         lifespan=lifespan,
     )
 

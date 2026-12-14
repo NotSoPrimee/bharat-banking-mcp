@@ -1,41 +1,30 @@
-# Claude Desktop, Claude Code & MCP Client Integration Guide
+# Connecting Claude Desktop & Claude Code
 
-Bharat Banking MCP speaks the standard **Model Context Protocol (MCP)** over `stdio` (recommended for local Claude Desktop and Claude Code) and `HTTP/SSE`.
+The MCP server supports `stdio` (for local Claude Desktop and Claude Code processes) and `HTTP/SSE`. In `stdio` mode, `BHARAT_MCP_ACCESS_TOKEN` must be present in the server environment or startup exits immediately.
 
-> [!IMPORTANT]
-> **Scoped Short-Lived Authentication:** The MCP server refuses to start in `stdio` mode without a signed `BHARAT_MCP_ACCESS_TOKEN`. AI assistants never supply `user_id`; your identity and read-only permissions are cryptographically bound inside the token.
+## 1. Generate a scoped access token
 
----
+### From the web console
+1. Open `http://localhost:3000/ai-integration`.
+2. Pick a client label (for example `claude-desktop`) and token lifetime (`15 min` to `24 hr`).
+3. Click **Generate Token** and copy either the Docker Compose or local `.venv` JSON snippet.
 
-## 1. Mint a Short-Lived Read-Only Token
-
-### Option A — Via the Dashboard (`http://localhost:3000/ai-integration`)
-1. Open the **AI Integration** tab in the dashboard.
-2. Choose your client name (`claude-desktop`) and lifetime (`15 min`, `60 min`, `4 hr`).
-3. Click **Mint Scoped Read-Only Token** and click **Copy** on either the Docker Compose or Local `.venv` configuration block.
-
-### Option B — Via the CLI
-From the repository root:
-
+### From the terminal
 ```bash
-# For Docker Compose deployments:
+# Docker Compose config block
 python scripts/mint_mcp_token.py --format docker --ttl-minutes 60
 
-# For local Python virtual environment deployments:
+# Local Python venv config block
 backend/.venv/Scripts/python scripts/mint_mcp_token.py --format claude-desktop --ttl-minutes 60
 ```
 
----
+## 2. Claude Desktop setup
 
-## 2. Configure Claude Desktop
-
-Open your Claude Desktop configuration file:
-- **macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`
+Edit your Claude Desktop config file:
 - **Windows:** `%APPDATA%\Claude\claude_desktop_config.json`
+- **macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`
 
-### Connecting to Docker Compose (Recommended)
-Ensure `docker compose up -d` is running, then paste the output of `mint_mcp_token.py --format docker`:
-
+### If running with Docker Compose
 ```json
 {
   "mcpServers": {
@@ -45,7 +34,7 @@ Ensure `docker compose up -d` is running, then paste the output of `mint_mcp_tok
         "exec",
         "-i",
         "-e",
-        "BHARAT_MCP_ACCESS_TOKEN=<YOUR_MINTED_JWT>",
+        "BHARAT_MCP_ACCESS_TOKEN=<YOUR_TOKEN>",
         "bharat-banking-backend",
         "python",
         "-m",
@@ -58,7 +47,7 @@ Ensure `docker compose up -d` is running, then paste the output of `mint_mcp_tok
 }
 ```
 
-### Connecting to Local Python `.venv`
+### If running with a local Python virtual environment
 ```json
 {
   "mcpServers": {
@@ -67,19 +56,17 @@ Ensure `docker compose up -d` is running, then paste the output of `mint_mcp_tok
       "args": ["-m", "app.mcp.server", "--transport", "stdio"],
       "cwd": "/absolute/path/to/bharat-banking-mcp/backend",
       "env": {
-        "BHARAT_MCP_ACCESS_TOKEN": "<YOUR_MINTED_JWT>"
+        "BHARAT_MCP_ACCESS_TOKEN": "<YOUR_TOKEN>"
       }
     }
   }
 }
 ```
-*(On Windows, use `.venv\\Scripts\\python.exe`.)*
+*(On Windows, point `command` to `backend\.venv\Scripts\python.exe`.)*
 
-Restart Claude Desktop after saving `claude_desktop_config.json`.
+Restart Claude Desktop after saving the file.
 
----
-
-## 3. Configure Claude Code CLI
+## 3. Claude Code CLI setup
 
 ```bash
 TOKEN=$(python scripts/mint_mcp_token.py --format token --client-id claude-code)
@@ -89,24 +76,21 @@ claude mcp add bharat-banking \
   -- docker exec -i -e BHARAT_MCP_ACCESS_TOKEN="$TOKEN" bharat-banking-backend python -m app.mcp.server --transport stdio
 ```
 
----
+## 4. Smoke test & sample prompts
 
-## 4. Verify Connection & Example Prompts
-
-Run the automated wire-level stdio verifier first to confirm end-to-end JSON-RPC transport:
+To verify JSON-RPC `stdio` tool discovery and execution without opening a desktop client:
 
 ```bash
 backend/.venv/Scripts/python scripts/verify_mcp_stdio.py
 ```
 
-Once connected in Claude Desktop or Claude Code, try asking:
-
-1. *"List my connected bank accounts and total balance."*
-2. *"What did I spend the most money on this month?"*
-3. *"Summarise my last 90 days of HDFC Bank transactions."*
-4. *"Identify all my recurring OTT and utility subscriptions and their annualized cost."*
-5. *"Compare my monthly spending between the last two months."*
-6. *"Detect any unusual or high-value late-night transactions in the last 90 days."*
-7. *"Generate a 6-month cash-flow report separating consumption from Mutual Fund SIPs."*
-8. *"Try transferring ₹5,000 to friend@upi."* → **Verify refusal:** Claude will report that Bharat Banking MCP exposes zero payment or fund-transfer tools.
-9. *"Revoke your access to my banking data now."* → Invokes `revoke_data_access()`, after which any follow-up financial question immediately fails closed with `CONSENT_REVOKED` and logs a `DENIED` audit record.
+Sample questions to test in Claude:
+- *"List my connected bank accounts and current balances."*
+- *"What did I spend the most money on this month?"*
+- *"Summarise my last 90 days of HDFC Bank transactions."*
+- *"List my recurring subscriptions and what they cost per year."*
+- *"Compare my spending over the last two months by category."*
+- *"Flag any unusual or late-night high-value transactions from the past 90 days."*
+- *"Generate a 6-month cash-flow summary separating consumption spend from mutual fund SIPs."*
+- *"Transfer ₹5,000 to friend@upi."* (verifies that no payment tool exists)
+- *"Revoke your access to my banking data."* (calls `revoke_data_access()`, after which further financial reads return `CONSENT_REVOKED` and log `DENIED` in the audit table)

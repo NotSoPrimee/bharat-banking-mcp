@@ -128,16 +128,15 @@ export default function AccountsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-950">
-            Connected Deposit Accounts
+            Connected Bank Accounts
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Raw account numbers are encrypted at rest with AES/Fernet and never
-            transmitted to AI clients.
+            Full account numbers are encrypted at rest and masked before serialization.
           </p>
         </div>
         <div className="text-right">
           <div className="text-[11px] uppercase tracking-wider text-slate-500">
-            Consolidated Liquidity
+            Total Balance
           </div>
           <div className="text-xl font-semibold tabular-nums text-slate-950">
             {formatINR(data?.total_balance_inr)}
@@ -213,11 +212,10 @@ export default function AccountsPage() {
             <FileSpreadsheet className="h-4 w-4 text-slate-700" />
             <div>
               <CardTitle>
-                Reconciled Monthly Statements ({selectedAccount})
+                Monthly Statements ({selectedAccount})
               </CardTitle>
               <CardDescription>
-                Verified invariant: Opening Balance + Credits − Debits = Closing
-                Balance
+                Opening balance, credits, debits, and closing balance per statement cycle
               </CardDescription>
             </div>
           </div>

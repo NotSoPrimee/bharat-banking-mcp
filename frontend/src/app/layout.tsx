@@ -3,9 +3,9 @@ import "./globals.css";
 import { AppShell } from "@/components/shell/app-shell";
 
 export const metadata: Metadata = {
-  title: "Bharat Banking MCP — Read-Only Financial Infrastructure for AI Agents",
+  title: "Bharat Banking MCP",
   description:
-    "Consent-governed, strictly read-only banking analytics and Model Context Protocol dashboard for the Indian financial ecosystem.",
+    "Read-only banking analytics and consent console for MCP clients.",
 };
 
 export default function RootLayout({
