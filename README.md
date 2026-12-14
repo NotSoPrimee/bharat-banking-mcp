@@ -141,7 +141,7 @@ Tool schemas & examples: [`docs/mcp-tools.md`](docs/mcp-tools.md)
 ## 5. Quickstart — Docker Compose (Recommended)
 
 ```bash
-git clone https://github.com/your-org/bharat-banking-mcp.git
+git clone https://github.com/NotSoPrimee/bharat-banking-mcp.git
 cd bharat-banking-mcp
 cp .env.example .env
 
