@@ -1,0 +1,1 @@
+"""Financial Analytics domain package."""
