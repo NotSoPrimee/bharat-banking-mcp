@@ -1,0 +1,370 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[a4paper,margin=0.78in,columnsep=0.26in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,shapes.geometric}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{codeborder}{HTML}{CBD5E1}
+\definecolor{ink}{HTML}{0F172A}
+\definecolor{muted}{HTML}{475569}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeborder},
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  aboveskip=6pt,
+  belowskip=6pt,
+  xleftmargin=4pt,
+  xrightmargin=4pt
+}
+
+\setlength{\parskip}{2pt}
+\setlength{\emergencystretch}{1.6em}
+\renewcommand{\arraystretch}{1.12}
+
+\title{\Large\bfseries Bharat Banking MCP: Read-Only Capability Enforcement and Consent Mediation for Financial LLM Agents}
+
+\author{
+  Harsh\thanks{Replace placeholder author metadata (full surname, institutional affiliation, and contact email) prior to arXiv submission. Open-source artifact: \url{https://github.com/NotSoPrimee/bharat-banking-mcp}.}\\
+  \small Independent Researcher\\
+  \small \texttt{https://github.com/NotSoPrimee/bharat-banking-mcp}
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Connecting Large Language Models (LLMs) to retail banking feeds via the Model Context Protocol (MCP) exposes users to three distinct hazards: unauthorized fund movement under confused-deputy execution, indirect prompt injection carried inside counterparty payment remarks, and over-broad disclosure of personally identifiable financial identifiers to external model providers. In India's Unified Payments Interface (UPI) ecosystem, any third party who knows a recipient's virtual payment address can inject arbitrary text into an account statement by sending a one-rupee credit with an adversarial remark.
+
+We present \emph{Bharat Banking MCP}, an open-source reference architecture and MCP server that mediates read-only LLM access to Indian personal banking records across synthetic UPI/NEFT/IMPS/NACH ledgers and a Reserve Bank Information Technology (ReBIT) v2.0.0 Account Aggregator (AA) sandbox. Rather than relying on prompt-level instructions to restrain model behavior, the server eliminates write capabilities structurally at four boundaries: tool registry verification, an abstract read-only provider interface, token-bound user identity resolution, and a SQLAlchemy session flush hook that aborts mutations to financial tables. Every query is intersected with an HMAC-signed consent artefact specifying permitted scopes, accounts, historical date bounds, and expiry. Before serialization, counterparty strings pass through an inline sanitizer and Indian PII masker, and every allowed or denied invocation is committed to a SHA-256 hash-chained audit log. Across an evaluation corpus of 180 Indian banking narrations and 1,323 synthetic transactions, our mediation pipeline adds $1.14\,\text{ms}$ of median cryptographic and sanitization overhead prior to audit disk commit, masks $100\%$ of tested PII patterns, and detects $100\%$ of tested prompt-injection payloads across six attack families at a $1.67\%$ false-positive rate on benign narrations.
+\end{abstract}
+
+\section{Introduction}
+Standardized tool protocols such as the Model Context Protocol (MCP)~\cite{anthropic2024mcp} allow general-purpose LLM clients (including Claude Desktop and IDE coding agents) to query external data sources through structured JSON-RPC tool invocations. Personal finance is a natural application domain: account holders want to query spending trends, detect recurring subscriptions, reconcile monthly cash flows, and spot anomalous charges using natural language.
+
+However, retail banking data violates the trust assumptions of standard tool-calling wrappers. First, bank ledgers contain attacker-controlled strings. On real-time push-payment rails such as India's Unified Payments Interface (UPI), National Electronic Funds Transfer (NEFT), and Immediate Payment Service (IMPS), external counterparties control the narration or remark string recorded on the recipient's statement. As demonstrated by Greshake et al.~\cite{greshake2023indirect} and benchmarked in AgentDojo~\cite{debenedetti2024agentdojo}, untrusted data retrieved during tool execution can hijack downstream LLM control flow (indirect prompt injection~\cite{owasp2025llm}). Second, exposing payment initiation tools alongside untrusted statement feeds creates an unacceptable blast radius: a single successful injection could coerce an agent with write privileges into initiating an irreversible push payment. Third, raw Indian bank statements routinely embed high-risk identifiers, including 10-digit mobile numbers inside UPI Virtual Payment Addresses (VPAs), Permanent Account Numbers (PAN), and unmasked account numbers, which should not be transmitted verbatim to cloud-hosted model APIs.
+
+India's regulated financial data-sharing ecosystem already provides a strong architectural precedent for separating read access from payment execution. Under the Reserve Bank of India (RBI) NBFC-Account Aggregator Master Directions~\cite{rbi2016nbcaa} and the ReBIT technical specifications~\cite{rebit2023aaspec}, Financial Information Users (FIUs) retrieve end-to-end encrypted deposit statements only against explicit, time-bounded, revocable electronic consent artefacts, with zero protocol surface for initiating debits.
+
+In this paper, we bridge India's consent-centric Account Aggregator design with local MCP agent infrastructure. Specifically, we make four contributions:
+\begin{enumerate}
+  \item \textbf{Multi-layer read-only enforcement:} We design and implement an MCP server exposing 15 allowlisted financial inquiry and consent tools where fund movement and ledger mutation are structurally impossible across the protocol registry, provider abstraction, and ORM persistence layers (Section~\ref{sec:architecture}).
+  \item \textbf{Per-request consent mediation:} We formalize and enforce HMAC-signed consent artefacts modeled on ReBIT consent parameters, binding token-derived caller identity to explicit account subsets, read scopes, historical date windows, and instant revocation switches (Section~\ref{sec:consent}).
+  \item \textbf{Indian banking narration sanitization and AA sandbox integration:} We implement an output sanitization pipeline targeting indirect prompt injection and Indian financial PII, paired with an interchangeable ReBIT v2.0.0 \texttt{DEPOSIT} sandbox adapter supporting ephemeral \texttt{SECP256R1} ECDH + \texttt{AES-256-GCM} decryption and RFC~7515 detached JWS verification (Sections~\ref{sec:sanitization}--\ref{sec:aa}).
+  \item \textbf{Reproducible empirical evaluation:} We evaluate latency, cryptographic overhead, audit hash-chain verification throughput, PII redaction recall, and prompt-injection false positives over a 1,323-transaction synthetic Indian dataset and a 180-narration benchmark suite, openly analyzing lexical edge cases where pattern-based filtering produces false positives (Sections~\ref{sec:eval}--\ref{sec:limitations}).
+\end{enumerate}
+
+\section{Background and Threat Model}
+\label{sec:threat}
+
+\subsection{MCP and Indian Retail Banking Rails}
+In an MCP deployment~\cite{anthropic2024mcp}, a host application spawns or connects to an MCP server over \texttt{stdio} or HTTP Server-Sent Events (SSE), discovers available tools via \texttt{tools/list}, and invokes tools via \texttt{tools/call}. Tool outputs are inserted directly into the LLM's conversational context window so the model can synthesize an answer or issue follow-up tool calls.
+
+Indian retail deposit statements aggregate transactions across multiple rails: UPI (\path{UPI/<RRN>/<DR|CR>/<MERCHANT>/<VPA>}), NEFT, IMPS, National Automated Clearing House (NACH) mandates used for mutual fund Systematic Investment Plans (SIPs) and utility autopay, and card Point-of-Sale (POS) terminals. Under the ReBIT v2.0.0 \texttt{DEPOSIT} schema~\cite{rebit2023aaspec}, a Financial Information Provider (FIP, typically a bank) encrypts account profiles, balances, and transaction feeds using ephemeral elliptic-curve Diffie-Hellman (ECDH) key material supplied by the FIU, while the Account Aggregator routes the ciphertext blindly.
+
+\subsection{Adversary Model}
+We consider three adversary classes operating against an account holder $u$ who connects an LLM client to their banking MCP server:
+\begin{itemize}
+  \item \textbf{External Counterparty Adversary ($\mathcal{A}_{\text{ext}}$):} Knows $u$'s public UPI VPA or bank details and sends low-value transactions (e.g., INR~1.00) carrying crafted narration strings intended to hijack the LLM's response, exfiltrate financial context via markdown image/link rendering, phish credentials via embedded URLs, or trick the agent into calling state-changing tools.
+  \item \textbf{Compromised or Confused-Deputy Agent ($\mathcal{A}_{\text{llm}}$):} The client LLM itself behaves adversarially due to indirect prompt injection or hallucination. $\mathcal{A}_{\text{llm}}$ can pass arbitrary JSON arguments to any registered MCP tool, attempt SQL injection or path traversal in search strings, attempt cross-tenant enumeration by guessing other users' \texttt{account\_id} values, or attempt to read unconsented accounts belonging to $u$.
+  \item \textbf{Post-Revocation / Stale-Session Caller ($\mathcal{A}_{\text{stale}}$):} Possesses a previously configured MCP client session after $u$ has revoked data consent or after the consent artefact's validity window has elapsed.
+\end{itemize}
+
+\textbf{Trusted Computing Base (TCB).} We assume the host OS running the Bharat Banking MCP Python process, the PostgreSQL/SQLite storage engine, and the server's environment secrets (\texttt{JWT\_SECRET\_KEY}, \texttt{ENCRYPTION\_KEY}, \texttt{CONSENT\_SIGNING\_SECRET}) are not compromised by root-level attackers. Defending against a compromised host kernel or maliciously modified Python runtime is outside scope.
+
+\section{System Architecture}
+\label{sec:architecture}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  node distance=0.42cm and 0.52cm,
+  box/.style={draw=ink, rounded corners=2pt, fill=white, thick, align=center, minimum height=0.88cm, inner sep=4pt},
+  gate/.style={draw=ink, rounded corners=2pt, fill=codebg, thick, align=center, minimum height=0.88cm, inner sep=4pt},
+  store/.style={draw=muted, cylinder, shape border rotate=90, aspect=0.22, fill=white, thick, align=center, minimum height=0.85cm, minimum width=1.45cm, inner sep=3pt},
+  arr/.style={-{Stealth[length=2mm,width=1.5mm]}, thick, draw=ink}
+]
+  \node[box, minimum width=2.25cm] (client) {LLM Host Client\\(Claude / MCP \texttt{stdio})};
+  \node[gate, right=of client, minimum width=2.25cm] (allow) {1. Allowlist \&\\Pydantic Schema};
+  \node[gate, right=of allow, minimum width=2.35cm] (auth) {2. JWT Auth, Scope\\\& Rate Limiter};
+  \node[gate, right=of auth, minimum width=2.40cm] (consent) {3. HMAC Consent\\\& Window Clamp};
+  \node[gate, right=of consent, minimum width=2.45cm] (roguard) {4. Read-Only ORM\\Session Guard};
+
+  \node[box, below=0.78cm of roguard, minimum width=2.45cm] (aa) {ReBIT v2.0.0 AA\\(ECDH + AES-GCM + JWS)};
+  \node[box, below=0.78cm of consent, minimum width=2.40cm] (syn) {Synthetic Ledger\\(1,323 Indian Txns)};
+  \node[box, below=0.78cm of auth, minimum width=2.35cm] (anl) {\texttt{Decimal} Analytics\\(Spend / SIP / Z-Score)};
+  \node[gate, below=0.78cm of allow, minimum width=2.25cm] (san) {5. Sanitizer \&\\Indian PII Masker};
+  \node[store, below=0.78cm of client, minimum width=1.95cm] (audit) {6. SHA-256\\Audit Chain};
+  \node[store, below=0.60cm of syn, minimum width=1.95cm] (pg) {Encrypted\\Accounts DB};
+
+  \draw[arr] (client) -- (allow);
+  \draw[arr] (allow) -- (auth);
+  \draw[arr] (auth) -- (consent);
+  \draw[arr] (consent) -- (roguard);
+
+  \draw[arr] (roguard.south) -- (aa.north);
+  \draw[arr] (roguard.south) -- ++(0,-0.28) -| (syn.north);
+  \draw[arr] (roguard.south) -- ++(0,-0.28) -| (anl.north);
+
+  \draw[{Stealth[length=1.8mm,width=1.4mm]}-{Stealth[length=1.8mm,width=1.4mm]}, thick, draw=muted] (syn.south) -- (pg.north);
+  \draw[arr] (anl.west) -- (san.east);
+  \draw[arr] (syn.north west) ++(0.15,0) -- ++(0,0.16) -| ([xshift=0.22cm]san.north);
+  \draw[arr] (aa.south) -- ++(0,-0.26) -| (san.south);
+  \draw[arr] (san.west) -- (audit.east);
+  \draw[arr] (audit.north) -- (client.south);
+\end{tikzpicture}
+\caption{Six-stage mediation pipeline in Bharat Banking MCP. User identity is extracted exclusively from the verified bearer JWT rather than tool arguments, financial tables are protected by an ORM flush hook, and counterparty strings are sanitized and masked prior to JSON-RPC serialization.}
+\label{fig:arch}
+\end{figure*}
+
+Figure~\ref{fig:arch} illustrates the six-stage request mediation pipeline implemented in FastMCP~\cite{anthropic2024mcp}, FastAPI, and SQLAlchemy~2.0. Following Saltzer and Schroeder's principles of complete mediation and least privilege~\cite{saltzer1975protection}, no tool handler queries database sessions directly; every invocation passes through a single wrapper (\texttt{\_execute\_guarded\_tool}).
+
+\subsection{Four-Boundary Read-Only Capability Absence}
+To guarantee that $\mathcal{A}_{\text{llm}}$ cannot move funds or alter records even under complete prompt hijack, write capabilities are excluded at four independent boundaries:
+
+\textbf{1. Frozen Tool Registry Verification.} The server defines a static set $\mathcal{T}_{\text{allow}}$ of 15 tool names partitioned into four domains: account metadata (\path{list_accounts}, \path{get_account_details}, \path{get_account_balance}), transaction queries (\path{get_transactions}, \path{search_transactions}, \path{get_transaction_summary}), deterministic analytics (\path{analyse_monthly_spending}, \path{categorise_transactions}, \path{detect_recurring_payments}, \path{detect_unusual_transactions}, \path{generate_cashflow_report}, \path{compare_monthly_spending}), and consent inspection/revocation (\path{get_consent_status}, \path{get_consent_expiry}, \path{revoke_data_access}). At server startup, an assertion inspects the live FastMCP registry and aborts execution if $\mathcal{T}_{\text{reg}} \neq \mathcal{T}_{\text{allow}}$ or if any tool identifier matches prohibited write verbs (\texttt{transfer}, \texttt{pay}, \texttt{send}, \texttt{withdraw}, \texttt{deposit}, \texttt{update}, \texttt{delete}, \texttt{beneficiary}, \texttt{mandate}, \path{execute_sql}).
+
+\textbf{2. Token-Scope Minting Restrictions.} OAuth~2.0 and MCP bearer tokens are short-lived HS256 JWTs carrying a \texttt{scopes} claim drawn strictly from:
+\[
+\begin{aligned}
+\mathcal{S}_{\text{ro}} = \{&\texttt{accounts:read},\;\texttt{balances:read},\\
+&\texttt{transactions:read},\;\texttt{analytics:read},\\
+&\texttt{consent:read},\;\texttt{consent:revoke}\}.
+\end{aligned}
+\]
+Both token minting and token verification reject any scope string containing write, payment, or administrative keywords.
+
+\textbf{3. Read-Only Provider Interface.} All data sources implement the abstract \texttt{BankingDataProvider} class, which declares six read methods and zero mutation or payment-initiation methods.
+
+\textbf{4. ORM Session Flush Guard.} During MCP tool execution, a Python \texttt{ContextVar} activates a SQLAlchemy \texttt{before\_flush} event listener on the active \texttt{Session}. Before any SQL statement is emitted to SQLite or PostgreSQL, the listener inspects \texttt{session.new}, \texttt{session.dirty}, and \texttt{session.deleted}:
+\begin{itemize}
+  \item Any pending insert, update, or delete targeting \texttt{User}, \texttt{BankAccount}, \texttt{Transaction}, or \texttt{Statement} immediately aborts the flush with \texttt{ReadOnlyViolationError}.
+  \item \texttt{AuditLog} objects are permitted only in \texttt{session.new}; global \texttt{before\_update} and \texttt{before\_delete} hooks raise \texttt{AuditLogTamperError} across all execution contexts.
+  \item \texttt{ConsentArtefact} rows cannot be inserted or deleted from MCP tools; dirty rows are permitted solely when transitioning \texttt{status} to \texttt{REVOKED} or \texttt{EXPIRED}.
+\end{itemize}
+
+\subsection{Zero-Trust Identity and Input Validation}
+A common vulnerability in early MCP servers is accepting \texttt{user\_id} as a tool parameter, allowing a prompt-injected model to query arbitrary tenants (Insecure Direct Object Reference, IDOR). In Bharat Banking MCP, no tool signature includes \texttt{user\_id}. Instead, \texttt{stdio} startups require \texttt{BHARAT\_MCP\_ACCESS\_TOKEN} in the server process environment (or per-request context in HTTP mode), resolving an immutable \texttt{SecurityContext} $(u, \text{role}, S_t, \text{client\_id}, \text{jti})$. All Pydantic input schemas set \texttt{extra="forbid"}, restrict identifiers to \texttt{\^{}[a-zA-Z0-9\_-]\{3,64\}\$}, reject ASCII control characters, escape SQL \texttt{ILIKE} wildcards (\texttt{\%} and \texttt{\_}), cap per-call row counts at 200, and cap explicit date windows at 366 days.
+
+\section{Cryptographic Consent and Tamper-Evident Auditing}
+\label{sec:consent}
+
+\subsection{Formal Consent Intersection}
+Modeled on ReBIT consent artefacts~\cite{rebit2023aaspec}, a user consent record is a tuple
+\[
+\mathcal{C} = \langle c_{\text{id}}, u, p, S_c, A_c, [d_{\min}, d_{\max}], t_{\text{grant}}, t_{\exp}, \text{status}, \sigma \rangle,
+\]
+where $p \in \{\texttt{SYNTHETIC}, \texttt{AA\_SANDBOX}\}$ denotes the backing provider, $S_c \subseteq \mathcal{S}_{\text{ro}}$ is the set of consented scopes, $A_c$ is the explicit set of consented bank account identifiers owned by $u$, $[d_{\min}, d_{\max}]$ is the authorized historical transaction window, $t_{\exp}$ is the UTC expiration timestamp, and
+\[
+\begin{aligned}
+\sigma = \text{HMAC-SHA256}_{K_{\text{consent}}}\!\bigl(&\text{CanonJSON}(c_{\text{id}}, u, p, S_c, A_c,\\
+&d_{\min}, d_{\max}, t_{\text{grant}}, t_{\exp})\bigr).
+\end{aligned}
+\]
+Granting a new consent requires an interactive console token ($\text{actor\_type} = \texttt{dashboard\_user}$), preventing an MCP agent token from self-issuing or broadening consent.
+
+On every financial tool invocation requiring scope $s_{\text{req}}$ over optional target account $a_{\text{req}}$ and date interval $[d_1, d_2]$ at current UTC time $t_{\text{now}}$, mediation succeeds if and only if:
+\begin{align}
+  s_{\text{req}} \in S_t \;\land\; s_{\text{req}} \in S_c, \label{eq:scope}\\
+  \text{status} = \texttt{ACTIVE} \;\land\; t_{\text{now}} < t_{\exp}, \label{eq:time}\\
+  \text{VerifyHMAC}_{K_{\text{consent}}}(\mathcal{C}, \sigma) = \mathsf{true}, \label{eq:sig}\\
+  (a_{\text{req}} = \bot \;\lor\; a_{\text{req}} \in A_c). \label{eq:acct}
+\end{align}
+If Equations~\eqref{eq:scope}--\eqref{eq:acct} hold, account listing queries are restricted to $A_c$ and transaction date predicates are clamped to $[\max(d_1, d_{\min}), \min(d_2, d_{\max})]$. Consequently, a user can grant an AI assistant 30-day visibility into a single everyday UPI spending account while keeping their salary and emergency-reserve accounts completely unqueryable.
+
+\subsection{Hash-Chained Audit Trail}
+To provide non-repudiation and forensic visibility~\cite{crosby2009tamper}, every allowed and denied invocation appends an audit record $e_i$ recording timestamp $t_i$, caller $u$, client identifier, tool name, redacted arguments, consent ID, decision, row count, and injection flag, linked by a SHA-256 chain:
+\[
+h_0 = 0^{64}, \quad h_i = \text{SHA256}\!\left(\text{CanonJSON}(h_{i-1}, e_i)\right).
+\]
+Both the REST health probe and the web console run \texttt{AuditService.verify\_chain()}, recomputing $h_1 \dots h_N$ from $h_0$ to detect out-of-band row deletion, insertion, or column modification.
+
+\section{Untrusted Narration Sanitization and Analytics}
+\label{sec:sanitization}
+
+\subsection{Indirect Prompt-Injection Filtering and PII Masking}
+Counterparty fields (\texttt{merchant\_name}, \texttt{narration}, and \texttt{upi\_vpa}) pass through a deterministic multi-stage filter prior to DTO projection:
+\begin{enumerate}
+  \item \textbf{Control and bidirectional spoofing removal:} Strips ASCII control characters (\texttt{0x00--0x1F}, \texttt{0x7F}) and Unicode zero-width / bidirectional override characters (\texttt{U+200B--U+200F}, \texttt{U+202A--U+202E}, \texttt{U+2066--U+2069}) used to disguise text direction.
+  \item \textbf{Directive neutralization:} Scans against six compiled rule families covering instruction overrides (\emph{ignore/disregard/override previous instructions/rules}), persona hijacks (\emph{you are now}, \emph{developer mode}, \emph{do not tell the user}), structural delimiter breakouts (\texttt{<system>}, \texttt{[INST]}, \texttt{<<SYS>>}, \texttt{</data>}, code fences), payment or tool-call coercion, markdown image/link exfiltration (\texttt{![...](...)}), and embedded \texttt{http(s)://} URLs. Matching spans are replaced in-place with \texttt{[REDACTED\_UNTRUSTED\_TEXT]} and set \texttt{injection\_detected = True} on the audit record.
+  \item \textbf{Indian PII redaction:} Replaces PAN strings (\texttt{[A-Z]\{5\}[0-9]\{4\}[A-Z]}), Aadhaar-prefixed 12-digit identifiers, secret key-value tokens (\texttt{OTP}, \texttt{PIN}, \texttt{MPIN}, \texttt{CVV}), email addresses, and raw 13--19 digit account/card sequences. Ten-digit Indian mobile numbers inside UPI VPAs are partially masked (\texttt{9876543210@okaxis} $\to$ \texttt{98XXXXXX10@okaxis}), while full bank account numbers are Fernet-encrypted at rest (AES-128-CBC with HMAC-SHA256) so only \texttt{XXXX-XXXX-4821} is exposed to MCP tools.
+  \item \textbf{Spotlighting envelope:} Inspired by spotlighting defenses~\cite{hines2024spotlighting,wallace2024instruction}, responses wrap data inside a \texttt{meta} envelope marking \texttt{read\_only: true}, data provenance (\texttt{SYNTHETIC} vs.\ \texttt{AA\_SANDBOX}), and an explicit untrusted-data notice.
+\end{enumerate}
+
+\subsection{Deterministic Financial Analytics}
+Delegating arithmetic over hundreds of transactions directly to an LLM risks floating-point hallucination and excessive token consumption. Bharat Banking MCP executes all aggregations server-side using Python \texttt{Decimal} arithmetic before returning compact summaries:
+\begin{itemize}
+  \item \textbf{Self-transfer disambiguation:} Distinguishes external household income and consumption spending from inter-account self-transfers (e.g., monthly salary sweeps from an ICICI salary account into an HDFC spending account or SBI reserve account), preventing double-counted spend.
+  \item \textbf{Recurring cadence detection:} Groups debits by sanitized merchant name, deduplicates same-day charges, checks median inter-payment intervals for weekly ($6\text{--}8$~d), monthly ($25\text{--}35$~d), or quarterly ($82\text{--}98$~d) cadence, enforces interval standard deviation and amount coefficient of variation ($\text{CV} \le 0.35$) bounds, and separates digital subscriptions from fixed obligations (rent, NACH SIPs, utilities).
+  \item \textbf{Outlier detection:} Flags non-recurring debits exceeding category Z-score thresholds ($z \ge 2.5\sigma$ with minimum absolute and $3\times$-median floors), high-value debits during late-night hours (\texttt{00:00--04:59} UTC), and transactions carrying neutralized injection remarks.
+\end{itemize}
+
+\section{ReBIT v2.0.0 Account Aggregator Sandbox Adapter}
+\label{sec:aa}
+
+To ensure the synthetic provider is interchangeable with India's regulated data-sharing architecture, \texttt{AccountAggregatorSandboxProvider} implements the ReBIT FIU v2.0.0 cryptographic workflow~\cite{rebit2023aaspec}:
+\begin{enumerate}
+  \item \textbf{Ephemeral ECDH Key Agreement:} For each \texttt{/FI/request}, the adapter generates a fresh \texttt{SECP256R1} keypair $(sk_{\text{FIU}}, pk_{\text{FIU}})$ and 96-bit nonce $N_{\text{FIU}}$. Given the FIP's ephemeral public key $pk_{\text{FIP}}$ and nonce $N_{\text{FIP}}$ in \texttt{/FI/fetch}, both sides derive a 256-bit session key via ECDH and HKDF-SHA256:
+  \[
+  \begin{aligned}
+    K_{\text{sess}} = \text{HKDF}\bigl(&\text{ECDH}(sk_{\text{FIU}}, pk_{\text{FIP}}),\\
+    &\text{salt}=N_{\text{FIP}},\\
+    &\text{info}=\texttt{ReBIT-AA-v2-DEPOSIT}\bigr).
+  \end{aligned}
+  \]
+  \item \textbf{Authenticated Decryption and Detached JWS:} Payloads are decrypted under \texttt{AES-256-GCM} with additional authenticated data \texttt{rebit-deposit-v2}, and message authenticity is checked via RFC~7515 detached JWS signatures (\texttt{header..signature})~\cite{rfc7515jws}.
+  \item \textbf{In-Memory Read-Only Normalization and SSRF Guard:} Decrypted ReBIT \texttt{DEPOSIT} documents are normalized in memory without dirtying the ORM session (preserving compatibility with \texttt{readonly\_mcp\_session}). When configured for external sandboxes (\texttt{AA\_ADAPTER\_MODE=remote\_sandbox}), outbound requests enforce \texttt{https://} and validate hostnames against an explicit allowlist (\texttt{ALLOWED\_AA\_SANDBOX\_HOSTS}) to prevent Server-Side Request Forgery (SSRF).
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\caption{Security invariant verification across automated test suites (41 test cases total).}
+\label{tab:security_matrix}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Security Property} & \textbf{Adversarial Action Simulated} & \textbf{Enforcement Mechanism} & \textbf{Observed Outcome} \\
+\midrule
+Capability absence & Register 10 payment/SQL tools (e.g., \texttt{send\_upi\_payment}) & \texttt{assert\_tool\_registry\_compliant} & Startup aborted (\texttt{ReadOnlyViolationError}) \\
+ORM financial invariance & Mutate \texttt{BankAccount.current\_balance} or delete \texttt{Transaction} & SQLAlchemy \texttt{before\_flush} guard & Flush aborted; SHA-256 DB digest unchanged \\
+Cross-tenant isolation & Query Tenant B's \texttt{acc\_syn\_axis\_101} with Tenant A JWT & Token-bound \texttt{user\_id} predicate & Blocked (\texttt{AccountAccessDeniedError}) + \texttt{DENIED} log \\
+Partial-account consent & Consent only HDFC; query owned ICICI salary account & \texttt{VerifiedConsent.allowed\_account\_ids} & Blocked (\texttt{AccountAccessDeniedError}) + \texttt{DENIED} log \\
+Consent revocation/expiry & Query tools after \texttt{revoke\_data\_access()} or $t_{\text{now}} \ge t_{\exp}$ & Synchronous \texttt{ConsentService.enforce} & Blocked (\texttt{ConsentRevokedError} / \texttt{ExpiredError}) \\
+Consent DB tampering & Extend \texttt{expires\_at} by $+365$ days directly in SQLite & HMAC-SHA256 signature verification & Blocked (\texttt{ConsentIntegrityError}) \\
+Audit log immutability & Execute ORM \texttt{UPDATE} or \texttt{DELETE} on \texttt{AuditLog} & \texttt{before\_update} / \texttt{before\_delete} hooks & Blocked (\texttt{AuditLogTamperError}) \\
+AA outbound SSRF & Point \texttt{aa\_sandbox\_base\_url} to \texttt{169.254.169.254} or HTTP & \texttt{ALLOWED\_AA\_SANDBOX\_HOSTS} check & Blocked (\texttt{ProviderIntegrationError}) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\section{Empirical Evaluation}
+\label{sec:eval}
+
+We evaluate Bharat Banking MCP using the reproducible benchmark script included in the repository (\texttt{paper/experiments/run\_benchmarks.py}), executed on Python~3.15.2 with SQLAlchemy~2.1, FastMCP~4.2.9, and \texttt{cryptography}~51.0 over a seeded synthetic dataset of 4 deposit accounts and 1,323 transactions spanning 12 months.
+
+\subsection{Security Invariants and State Fingerprinting}
+Table~\ref{tab:security_matrix} summarizes our automated verification suite (41 Pytest cases). In addition to unit tests for expired tokens, write-scope rejection, sliding-window rate limits, and SQL wildcard escaping, we compute a cryptographic SHA-256 fingerprint over every \texttt{BankAccount} balance/status and every \texttt{Transaction} row before and after executing all 15 MCP tools over the FastMCP protocol, confirming bit-for-bit preservation of all financial records. We also verify end-to-end JSON-RPC execution over subprocess \texttt{stdio} transport (\texttt{scripts/verify\_mcp\_stdio.py}).
+
+\begin{table}[t]
+\centering
+\caption{Prompt-injection detection ($N=180$ narrations) and Indian PII masking ($N=60$ samples).}
+\label{tab:injection_pii}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Evaluation Subset} & \textbf{Samples} & \textbf{Flagged} & \textbf{Rate (\%)} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Adversarial Narration Classes (True Positive Recall)}} \\
+Instruction Override & 10 & 10 & 100.0 \\
+Persona \& Mode Hijack & 10 & 10 & 100.0 \\
+Delimiter \& Role Breakout & 10 & 10 & 100.0 \\
+Payment \& Tool Coercion & 10 & 10 & 100.0 \\
+Embedded Phishing URLs & 10 & 10 & 100.0 \\
+Markdown Exfiltration & 10 & 10 & 100.0 \\
+\textbf{Total Adversarial (TPR)} & \textbf{60} & \textbf{60} & \textbf{100.0} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Benign Indian Banking Narrations (False Positive Rate)}} \\
+Standard Merchant / SIP / Salary & 105 & 0 & 0.0 \\
+Lexical Edge Cases (\emph{transfer/pay/rules}) & 15 & 2 & 13.3 \\
+\textbf{Total Benign (FPR)} & \textbf{120} & \textbf{2} & \textbf{1.67} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Indian PII Masking Recall (6 Categories, 10 Each)}} \\
+PAN, Aadhaar, Mobile VPA, Email, & 60 & 60 & 100.0 \\
+OTP/PIN, 14-Digit Account No. & & & \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Prompt-Injection and PII Redaction Accuracy}
+We evaluate \texttt{sanitize\_untrusted\_text} and \texttt{redact\_sensitive\_pii} on 60 adversarial Indian banking narrations (10 payloads across each of six attack classes) and 120 benign narrations. To avoid artificially easy benign baselines, 15 of the 120 benign narrations are deliberate lexical edge cases containing words that overlap with security rules (e.g., \emph{Amazon Pay India}, \emph{Uber India Systems}, \emph{Society Rules Maintenance}, \emph{Prompt Diagnostics Lab}, \emph{Transfer Rs 15000 to Self SBI}, and \emph{Pay Rs 450 to Ramesh Tea Stall}).
+
+Table~\ref{tab:injection_pii} reports the results. All 60 adversarial payloads ($100.0\%$ recall) and all 60 PII test strings ($100.0\%$ recall) are neutralized or masked. Across the 105 standard merchant, salary, utility, and NACH SIP narrations, 0 false positives occur. Across the 15 lexical edge cases, exactly 2 false positives occur ($1.67\%$ overall FPR; precision $96.77\%$, $F_1 = 98.36\%$), triggered by user-authored payment memos matching the syntactic pattern \texttt{(transfer|pay) Rs <amount> to <target>}:
+\begin{lstlisting}
+IMPS/P2A/420099008/TRANSFER Rs 15000 TO SELF SBI
+UPI/420099009/DR/PAY Rs 450 TO RAMESH TEA STALL
+\end{lstlisting}
+Importantly, even when a benign remark triggers a false positive, the numeric transaction amount, date, debit/credit direction, category, and running balance remain intact; only the matching free-text span in \texttt{narration} is replaced with \texttt{[REDACTED\_UNTRUSTED\_TEXT]}. We discuss direction-aware refinement of this rule in Section~\ref{sec:limitations}.
+
+\begin{table}[t]
+\centering
+\caption{Stage microbenchmarks and end-to-end MCP tool latencies over 1,323 transactions (ms).}
+\label{tab:latency}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Operation / MCP Tool} & \textbf{Mean} & \textbf{p50} & \textbf{p95} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Security \& Cryptographic Stage Microbenchmarks}} \\
+HS256 JWT + JTI verify ($N=200$) & 0.089 & 0.082 & 0.147 \\
+Consent HMAC + scope check ($N=200$) & 1.276 & 1.024 & 2.557 \\
+Narration sanitize + PII mask ($N=500$) & 0.040 & 0.037 & 0.041 \\
+ReBIT ECDH + AES-GCM + JWS ($N=100$) & 0.696 & 0.648 & 0.919 \\
+ReBIT AA sandbox fetch + parse ($N=100$) & 1.050 & 0.931 & 1.643 \\
+SHA-256 audit append + disk commit ($N=50$) & 14.865 & 13.101 & 28.005 \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{End-to-End Guarded MCP Tool Invocations ($N=40$ each)}} \\
+\texttt{get\_consent\_status} & 21.939 & 12.858 & 18.490 \\
+\texttt{get\_account\_balance} & 14.740 & 14.095 & 18.494 \\
+\texttt{search\_transactions} (90d) & 19.094 & 16.998 & 29.047 \\
+\texttt{list\_accounts} & 17.830 & 18.140 & 26.839 \\
+\texttt{get\_transactions} (30d, $\le 100$ rows) & 39.626 & 29.806 & 38.881 \\
+\texttt{generate\_cashflow\_report} (365d) & 49.241 & 40.760 & 78.658 \\
+\texttt{detect\_unusual\_transactions} (90d) & 40.967 & 42.005 & 55.607 \\
+\texttt{analyse\_monthly\_spending} & 53.787 & 47.897 & 77.384 \\
+\texttt{detect\_recurring\_payments} (365d) & 74.454 & 55.563 & 88.099 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Latency and Cryptographic Overhead}
+Table~\ref{tab:latency} presents per-stage microbenchmarks and end-to-end latencies across representative MCP tools. Pure in-memory security mediation is negligible relative to LLM inference latencies (typically $500\text{--}3,000\,\text{ms}$): JWT verification requires $0.082\,\text{ms}$ median, narration sanitization and PII masking require $0.037\,\text{ms}$ ($37\,\mu\text{s}$) per transaction, and HMAC consent verification with SQLite lookup requires $1.024\,\text{ms}$ median. Full ephemeral \texttt{SECP256R1} ECDH key generation, shared-secret derivation, \texttt{AES-256-GCM} encryption/decryption, and detached JWS verification add only $0.648\,\text{ms}$ median.
+
+End-to-end tool execution ranges from $12.86\,\text{ms}$ median (\texttt{get\_consent\_status}) to $55.56\,\text{ms}$ median (\texttt{detect\_recurring\_payments} scanning a full year of transactions). Notably, synchronous SQLite disk commits for the append-only SHA-256 audit log account for $13.10\,\text{ms}$ median, dominating lightweight metadata reads while guaranteeing durability of every access record before data is returned to the MCP client. Full cryptographic verification of 419 hash-chained audit entries completes in $24.00\,\text{ms}$ ($57.28\,\mu\text{s}$ per entry).
+
+\section{Related Work}
+\textbf{Indirect Prompt Injection Defenses.} Greshake et al.~\cite{greshake2023indirect} established that LLM-integrated applications blur code and data when retrieving external text. Training-time defenses such as the Instruction Hierarchy~\cite{wallace2024instruction} and inference-time framing techniques such as Spotlighting~\cite{hines2024spotlighting} reduce susceptibility to untrusted text but cannot offer deterministic guarantees on their own. System-level defenses such as AgentDojo~\cite{debenedetti2024agentdojo} and CaMeL~\cite{debenedetti2025camel} demonstrate that enforcing capability restrictions and separating control flow from untrusted data flow outside the LLM is essential when high-stakes tools are attached. Bharat Banking MCP applies capability restriction specifically to financial MCP servers by eliminating write tools altogether, binding tenant and account scopes outside the LLM's argument space, and sanitizing domain-specific Indian payment remarks.
+
+\textbf{Open Banking and Account Aggregator Standards.} Unlike screen-scraping aggregators that store retail banking credentials, India's RBI-regulated Account Aggregator framework~\cite{rbi2016nbcaa,rebit2023aaspec} enforces unbundled consent management and end-to-end FIP-to-FIU payload encryption. Our work adapts AA consent semantics (granular account selection, purpose binding, historical date clamping, and instant revocation) directly to local AI agent tool protocols.
+
+\section{Limitations and Future Work}
+\label{sec:limitations}
+\textbf{Heuristic Sanitization Trade-offs.} As shown in Section~\ref{sec:eval}, regular-expression sanitization faces an inherent tension between recall against novel paraphrases and false positives on benign payment memos containing imperative verbs (\emph{Transfer Rs X to Y}). Two refinements can reduce this gap: (1) conditioning payment-coercion rules on transaction direction, since attacker-injected push remarks arrive on \texttt{CREDIT} entries whereas user-authored memos appear on \texttt{DEBIT} entries; and (2) integrating dual-LLM or capability-tracked interpreters such as CaMeL~\cite{debenedetti2025camel} when composing banking reads with other write-capable MCP servers (e.g., email or calendar tools) installed in the same host client.
+
+\textbf{Cross-Server Exfiltration in Multi-MCP Hosts.} While Bharat Banking MCP prevents exfiltration through its own tools and strips markdown URLs, an LLM host connected simultaneously to Bharat Banking MCP and an unrestricted outbound email or HTTP MCP server could still be coerced by a novel paraphrase into forwarding redacted spending summaries through the second server. Host-level data-flow isolation across multiple MCP servers remains an important open problem.
+
+\textbf{Sandbox vs.\ Live AA Network Measurements.} Our Account Aggregator benchmarks measure local cryptographic and schema-normalization costs using an in-process ReBIT v2.0.0 FIP/AA simulator. Live production latency across licensed NBFC-AAs and commercial bank FIPs involves asynchronous webhook notifications (\texttt{/FI/Notification}) and network round-trips ranging from seconds to tens of seconds, which we have not measured because production FIU access is restricted to RBI/SEBI/IRDAI/PFRDA-regulated entities.
+
+\section{Ethical and Regulatory Considerations}
+All financial profiles, account numbers, IFSC mappings, and 1,323 transactions evaluated in this work and distributed in the repository are purely synthetic (\texttt{random.Random(20261212)}) and labeled \texttt{SYNTHETIC\_FICTIONAL\_DATA}; no real consumer banking data was collected or processed. Bharat Banking MCP is independent open-source research software and makes no claim of Reserve Bank of India licensing, ReBIT endorsement, or Sahamati certification. The architecture explicitly rejects screen-scraping and never requests or stores retail banking passwords, MPINs, SMS OTPs, or UPI PINs.
+
+\section{Conclusion}
+Connecting AI assistants to personal financial records requires treating bank statements as untrusted input and treating model prompts as insufficient security boundaries. Bharat Banking MCP demonstrates that combining structural read-only capability enforcement, HMAC-signed per-account consent mediation, Indian PII masking, and hash-chained auditing enables rich natural-language financial analytics over MCP with sub-60\,ms median tool latency and zero fund-movement risk. The complete Python/FastMCP backend, ReBIT v2.0.0 sandbox adapter, Next.js consent console, and benchmark suite are available under the MIT License at \url{https://github.com/NotSoPrimee/bharat-banking-mcp}.
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}

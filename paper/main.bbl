@@ -1,0 +1,94 @@
+\begin{thebibliography}{12}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[{Anthropic}(2024)]{anthropic2024mcp}
+{Anthropic}.
+\newblock Model context protocol specification.
+\newblock \url{https://modelcontextprotocol.io}, 2024.
+
+\bibitem[Greshake et~al.(2023)Greshake, Abdelnabi, Mishra, Endres, Holz, and
+  Fritz]{greshake2023indirect}
+Kai Greshake, Sahar Abdelnabi, Shailesh Mishra, Christoph Endres, Thorsten
+  Holz, and Mario Fritz.
+\newblock Not what you've signed up for: Compromising real-world
+  {LLM}-integrated applications with indirect prompt injection.
+\newblock In \emph{Proceedings of the 16th ACM Workshop on Artificial
+  Intelligence and Security (AISec)}, 2023.
+\newblock arXiv:2302.12173.
+
+\bibitem[Debenedetti et~al.(2024)Debenedetti, Zhang, Balunovi{\'c},
+  Beurer-Kellner, Fischer, and Tram{\`e}r]{debenedetti2024agentdojo}
+Edoardo Debenedetti, Jie Zhang, Mislav Balunovi{\'c}, Luca Beurer-Kellner, Marc
+  Fischer, and Florian Tram{\`e}r.
+\newblock {AgentDojo}: A dynamic environment to evaluate prompt injection
+  attacks and defenses for {LLM} agents.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS
+  Datasets and Benchmarks Track)}, 2024.
+\newblock arXiv:2406.13352.
+
+\bibitem[{OWASP Foundation}(2025)]{owasp2025llm}
+{OWASP Foundation}.
+\newblock {OWASP} top 10 for large language model applications (2025 edition).
+\newblock \url{https://genai.owasp.org}, 2025.
+
+\bibitem[{Reserve Bank of India}(2016)]{rbi2016nbcaa}
+{Reserve Bank of India}.
+\newblock Master direction: Non-banking financial company -- account aggregator
+  ({Reserve Bank}) directions, 2016.
+\newblock Technical Report DNBR.PD.009/03.10.119/2016-17, Reserve Bank of
+  India, 2016.
+
+\bibitem[{Reserve Bank Information Technology Pvt. Ltd. (ReBIT)} and
+  {Sahamati}(2023)]{rebit2023aaspec}
+{Reserve Bank Information Technology Pvt. Ltd. (ReBIT)} and {Sahamati}.
+\newblock Account aggregator technical specification v2.0.0 and deposit
+  financial information schema.
+\newblock Technical report, ReBIT, 2023.
+\newblock \url{https://specifications.rebit.org.in}.
+
+\bibitem[Saltzer and Schroeder(1975)]{saltzer1975protection}
+Jerome~H. Saltzer and Michael~D. Schroeder.
+\newblock The protection of information in computer systems.
+\newblock \emph{Proceedings of the IEEE}, 63\penalty0 (9):\penalty0 1278--1308,
+  1975.
+
+\bibitem[Crosby and Wallach(2009)]{crosby2009tamper}
+Scott~A. Crosby and Dan~S. Wallach.
+\newblock Efficient data structures for tamper-evident logging.
+\newblock In \emph{Proceedings of the 18th USENIX Security Symposium}, pages
+  317--334, 2009.
+
+\bibitem[Hines et~al.(2024)Hines, Lopez, Hall, Zarfati, Zunger, and
+  Kiciman]{hines2024spotlighting}
+Keegan Hines, Gary Lopez, Matthew Hall, Federico Zarfati, Yonatan Zunger, and
+  Emre Kiciman.
+\newblock Defending against indirect prompt injection attacks with
+  spotlighting.
+\newblock \emph{arXiv preprint arXiv:2403.14720}, 2024.
+
+\bibitem[Wallace et~al.(2024)Wallace, Xiao, Leike, Weng, Heidecke, and
+  Beutel]{wallace2024instruction}
+Eric Wallace, Kai Xiao, Reimar Leike, Lilian Weng, Johannes Heidecke, and Alex
+  Beutel.
+\newblock The instruction hierarchy: Training {LLMs} to prioritize privileged
+  instructions.
+\newblock \emph{arXiv preprint arXiv:2404.13208}, 2024.
+
+\bibitem[Jones et~al.(2015)Jones, Bradley, and Sakimura]{rfc7515jws}
+Michael Jones, John Bradley, and Nat Sakimura.
+\newblock {JSON} web signature ({JWS}).
+\newblock RFC 7515, Internet Engineering Task Force (IETF), 2015.
+
+\bibitem[Debenedetti et~al.(2025)Debenedetti, Shumailov, Fan, Hayes, Carlini,
+  Fabian, Kern, Shi, Terzis, and Tram{\`e}r]{debenedetti2025camel}
+Edoardo Debenedetti, Ilia Shumailov, Tianqi Fan, Jamie Hayes, Nicholas Carlini,
+  Daniel Fabian, Christoph Kern, Chongyang Shi, Andreas Terzis, and Florian
+  Tram{\`e}r.
+\newblock Defeating prompt injections by design.
+\newblock \emph{arXiv preprint arXiv:2503.18813}, 2025.
+
+\end{thebibliography}

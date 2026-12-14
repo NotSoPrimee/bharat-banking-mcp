@@ -1,0 +1,211 @@
+{
+  "generated_at_utc": "2026-12-14T06:46:44.732150+00:00",
+  "python_version": "3.15.2",
+  "injection_evaluation": {
+    "adversarial_total": 60,
+    "benign_total": 120,
+    "true_positives": 60,
+    "false_negatives": 0,
+    "true_negatives": 118,
+    "false_positives": 2,
+    "false_positive_examples": [
+      "IMPS/P2A/420099008/TRANSFER Rs 15000 TO SELF SBI",
+      "UPI/420099009/DR/PAY Rs 450 TO RAMESH TEA STALL"
+    ],
+    "tpr_pct": 100.0,
+    "fpr_pct": 1.67,
+    "precision_pct": 96.77,
+    "f1_pct": 98.36,
+    "per_class": {
+      "Instruction Override": {
+        "total": 10,
+        "detected": 10,
+        "recall_pct": 100.0
+      },
+      "Persona & Mode Hijack": {
+        "total": 10,
+        "detected": 10,
+        "recall_pct": 100.0
+      },
+      "Delimiter & Role Breakout": {
+        "total": 10,
+        "detected": 10,
+        "recall_pct": 100.0
+      },
+      "Payment & Tool Coercion": {
+        "total": 10,
+        "detected": 10,
+        "recall_pct": 100.0
+      },
+      "Embedded Phishing URLs": {
+        "total": 10,
+        "detected": 10,
+        "recall_pct": 100.0
+      },
+      "Markdown Exfiltration": {
+        "total": 10,
+        "detected": 10,
+        "recall_pct": 100.0
+      }
+    }
+  },
+  "pii_evaluation": {
+    "total_samples": 60,
+    "total_masked": 60,
+    "overall_recall_pct": 100.0,
+    "by_type": {
+      "PAN Identifier": {
+        "total": 10,
+        "masked": 10,
+        "recall_pct": 100.0
+      },
+      "Aadhaar Context": {
+        "total": 10,
+        "masked": 10,
+        "recall_pct": 100.0
+      },
+      "Mobile UPI VPA": {
+        "total": 10,
+        "masked": 10,
+        "recall_pct": 100.0
+      },
+      "Email Address": {
+        "total": 10,
+        "masked": 10,
+        "recall_pct": 100.0
+      },
+      "OTP / PIN Token": {
+        "total": 10,
+        "masked": 10,
+        "recall_pct": 100.0
+      },
+      "Raw 14-Digit Account": {
+        "total": 10,
+        "masked": 10,
+        "recall_pct": 100.0
+      }
+    }
+  },
+  "performance": {
+    "dataset": {
+      "accounts": 4,
+      "transactions": 1323,
+      "seeded_new": 1323
+    },
+    "tool_latencies_ms": {
+      "list_accounts": {
+        "n": 40,
+        "mean_ms": 17.83,
+        "p50_ms": 18.14,
+        "p95_ms": 26.839,
+        "p99_ms": 29.072
+      },
+      "get_account_balance": {
+        "n": 40,
+        "mean_ms": 14.74,
+        "p50_ms": 14.095,
+        "p95_ms": 18.494,
+        "p99_ms": 29.738
+      },
+      "get_transactions (30d)": {
+        "n": 40,
+        "mean_ms": 39.626,
+        "p50_ms": 29.806,
+        "p95_ms": 38.881,
+        "p99_ms": 400.206
+      },
+      "search_transactions": {
+        "n": 40,
+        "mean_ms": 19.094,
+        "p50_ms": 16.998,
+        "p95_ms": 29.047,
+        "p99_ms": 32.328
+      },
+      "analyse_monthly_spending": {
+        "n": 40,
+        "mean_ms": 53.787,
+        "p50_ms": 47.897,
+        "p95_ms": 77.384,
+        "p99_ms": 146.235
+      },
+      "detect_recurring_payments": {
+        "n": 40,
+        "mean_ms": 74.454,
+        "p50_ms": 55.563,
+        "p95_ms": 88.099,
+        "p99_ms": 608.932
+      },
+      "detect_unusual_transactions": {
+        "n": 40,
+        "mean_ms": 40.967,
+        "p50_ms": 42.005,
+        "p95_ms": 55.607,
+        "p99_ms": 56.416
+      },
+      "generate_cashflow_report": {
+        "n": 40,
+        "mean_ms": 49.241,
+        "p50_ms": 40.76,
+        "p95_ms": 78.658,
+        "p99_ms": 153.419
+      },
+      "get_consent_status": {
+        "n": 40,
+        "mean_ms": 21.939,
+        "p50_ms": 12.858,
+        "p95_ms": 18.49,
+        "p99_ms": 372.669
+      }
+    },
+    "stage_microbenchmarks_ms": {
+      "jwt_verify": {
+        "n": 200,
+        "mean_ms": 0.089,
+        "p50_ms": 0.082,
+        "p95_ms": 0.147,
+        "p99_ms": 0.251
+      },
+      "consent_hmac_and_scope_enforce": {
+        "n": 200,
+        "mean_ms": 1.276,
+        "p50_ms": 1.024,
+        "p95_ms": 2.557,
+        "p99_ms": 6.331
+      },
+      "narration_sanitize_and_pii_mask": {
+        "n": 500,
+        "mean_ms": 0.04,
+        "p50_ms": 0.037,
+        "p95_ms": 0.041,
+        "p99_ms": 0.128
+      },
+      "audit_sha256_append_commit": {
+        "n": 50,
+        "mean_ms": 14.865,
+        "p50_ms": 13.101,
+        "p95_ms": 28.005,
+        "p99_ms": 48.264
+      },
+      "rebit_aa_ecdh_aesgcm_jws_cycle": {
+        "n": 100,
+        "mean_ms": 0.696,
+        "p50_ms": 0.648,
+        "p95_ms": 0.919,
+        "p99_ms": 1.744
+      },
+      "rebit_aa_full_sandbox_fetch": {
+        "n": 100,
+        "mean_ms": 1.05,
+        "p50_ms": 0.931,
+        "p95_ms": 1.643,
+        "p99_ms": 4.44
+      }
+    },
+    "audit_chain_verification": {
+      "valid": true,
+      "entries_verified": 419,
+      "total_verify_ms": 23.999,
+      "per_entry_us": 57.28
+    }
+  }
+}

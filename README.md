@@ -184,9 +184,19 @@ bharat-banking-mcp/
 │   └── tests/              # 41 pytest tests covering tools, isolation, consent & read-only guarantees
 ├── frontend/               # Next.js 15, TypeScript, Tailwind CSS & Recharts web console
 ├── docs/                   # Architecture, threat model, tool reference & AA notes
+├── paper/                  # Preprint LaTeX source, PDF, arXiv tarball & benchmark suite
 ├── scripts/                # DB seeding, MCP token generator & stdio smoke test
 └── docker-compose.yml
 ```
+
+## Preprint & benchmarks
+
+The technical paper (*Bharat Banking MCP: Read-Only Capability Enforcement and Consent Mediation for Financial LLM Agents*), compiled PDF, arXiv upload bundle, and reproducible evaluation script live in [`paper/`](paper/):
+
+- Compiled preprint: [`paper/bharat_banking_mcp_preprint.pdf`](paper/bharat_banking_mcp_preprint.pdf)
+- LaTeX source & BibTeX: [`paper/main.tex`](paper/main.tex), [`paper/references.bib`](paper/references.bib)
+- Reproducible latency, PII & prompt-injection benchmark: `python paper/experiments/run_benchmarks.py`
+- arXiv upload instructions: [`paper/README.md`](paper/README.md)
 
 ## Disclaimer
 
